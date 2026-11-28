@@ -1,4 +1,5 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Farmacia - sistema de operacion</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b5fa5"><title>Farmacia - sistema de operacion</title>
 <style>body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;background:#f3f5f7;color:#1b2733;font-size:14px}
 header{background:#14532d;color:#fff;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 header b{font-size:17px}#bell{background:#fde68a;color:#78350f;border-radius:12px;padding:2px 10px;font-weight:bold;font-size:12px}#bell:empty{display:none}
@@ -1500,3 +1501,20 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;root.EmpleadoN
 (function(){var N=window.EmpleadoNomina;if(!N)return;var st=document.createElement('style');st.textContent=N.css;document.head.appendChild(st);N.load();})();
 </script>
 </body></html>
+<style id="v2css">
+  :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+  .v2-demo-tag{position:fixed;bottom:64px;left:8px;z-index:9999;background:#000a;color:#fff;font:600 11px system-ui,sans-serif;padding:3px 12px;border-radius:999px;pointer-events:none;letter-spacing:.4px}
+  @media print{.v2-demo-tag{display:none!important}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+<script id="v2js">
+(function(){
+  function init(){
+    if(!document.querySelector('.v2-demo-tag')){
+      var d=document.createElement('div'); d.className='v2-demo-tag'; d.textContent='DEMO v2 · datos ficticios';
+      document.body.appendChild(d);
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
