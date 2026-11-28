@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEMO Farmacia - Operación de personal (ficticio)</title>
+<style>
+/* Todos los estilos llevan prefijo fso- para poder fusionarlo en farmacia v3 sin choques */
+.fso-root{font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif;color:#1d2a35;max-width:1100px;margin:0 auto;padding:12px}
+.fso-root h1{font-size:20px;margin:0 0 4px}.fso-root h2{font-size:16px;margin:14px 0 6px}
+.fso-banner{background:#fff6d6;border:1px solid #e6c84c;padding:6px 10px;border-radius:6px;font-size:12px;margin:6px 0 10px}
+.fso-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid #1d6fa5;margin-bottom:10px}
+.fso-tab{border:0;background:#e8eff5;padding:8px 12px;border-radius:6px 6px 0 0;cursor:pointer;font:inherit}
+.fso-tab[aria-selected=true]{background:#1d6fa5;color:#fff}
+.fso-panel[hidden]{display:none}
+.fso-root table{border-collapse:collapse;width:100%;margin:6px 0}
+.fso-root th,.fso-root td{border:1px solid #c9d4dd;padding:4px 6px;text-align:left;vertical-align:top}
+.fso-root th{background:#e8eff5}
+.fso-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0;align-items:end}
+.fso-form label{display:flex;flex-direction:column;font-size:12px;gap:2px}
+.fso-root input,.fso-root select,.fso-root textarea{font:inherit;padding:4px;border:1px solid #9fb2c1;border-radius:4px}
+.fso-btn{background:#1d6fa5;color:#fff;border:0;border-radius:5px;padding:6px 12px;cursor:pointer;font:inherit}
+.fso-btn.sec{background:#5b7a90}.fso-btn.del{background:#b23b3b;padding:2px 8px}
+.fso-kpis{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.fso-kpi{background:#f1f6fa;border:1px solid #c9d4dd;border-radius:6px;padding:6px 10px;min-width:130px}
+.fso-kpi b{display:block;font-size:18px}
+.fso-g{background:#d6f0dc}.fso-y{background:#fff0c2}.fso-r{background:#f8d4d4}
+.fso-tag{font-size:11px;padding:1px 6px;border-radius:8px;background:#dde7ee}
+.fso-note{font-size:12px;color:#4a5b68}
+.fso-err{color:#b23b3b;font-size:12px;min-height:16px}
+.fso-root td input,.fso-root td select{max-width:140px;box-sizing:border-box}
+@media print{.fso-tabs,.fso-form,.fso-btn{display:none}}
+</style></head><body>
+<div id="fso-mount"></div>
+<script>
+(function(){
+'use strict';
+var KEY='fso_v1_staff_ops';
+var ROLES=['Dependiente','Encargado','Responsable sanitario'];
+// REQ = la guia COFEPRIS (19-06-2026) lo pregunta; BP = buena practica; VERIFICAR = confirmar con fuente vigente
+var MODULES=[
+ {id:'m1',name:'Buenas prácticas de documentación',tag:'REQ',roles:ROLES},
+ {id:'m2',name:'Conservación y almacenamiento',tag:'REQ',roles:ROLES},
+ {id:'m3',name:'Caducidades y producto no conforme',tag:'REQ',roles:ROLES},
+ {id:'m4',name:'Fauna nociva',tag:'REQ',roles:ROLES},
+ {id:'m5',name:'Denuncia de riesgos a la autoridad sanitaria',tag:'REQ',roles:ROLES},
+ {id:'m6',name:'Quejas y sugerencias',tag:'BP',roles:ROLES},
+ {id:'m7',name:'Venta y receta médica',tag:'REQ',roles:['Dependiente','Encargado','Responsable sanitario']},
+ {id:'m8',name:'Antibióticos (retención y registro: VERIFICAR)',tag:'REQ',roles:['Dependiente','Encargado','Responsable sanitario']},
+ {id:'m9',name:'Devoluciones de clientes y a proveedores',tag:'REQ',roles:['Dependiente','Encargado']},
+ {id:'m10',name:'Recepción de mercancía contra factura',tag:'REQ',roles:['Encargado','Responsable sanitario']},
+ {id:'m11',name:'Registro de entradas y salidas',tag:'REQ',roles:['Encargado','Responsable sanitario']},
+ {id:'m12',name:'Inventario aleatorio y específico',tag:'REQ',roles:['Encargado','Responsable sanitario']},
+ {id:'m13',name:'Delegación y checklist por turno',tag:'BP',roles:['Encargado','Responsable sanitario']},
+ {id:'m14',name:'Autoinspección con la guía COFEPRIS',tag:'REQ',roles:['Responsable sanitario']},
+ {id:'m15',name:'Destrucción y baja de producto',tag:'REQ',roles:['Responsable sanitario']},
+ {id:'m16',name:'Libros de control (grupos aplicables: VERIFICAR)',tag:'VERIFICAR',roles:['Responsable sanitario']}
+];
+var ACTS=[
+ {id:'a1',name:'Aviso de funcionamiento visible',owner:'Responsable sanitario',ev:'Foto',tag:'REQ'},
+ {id:'a2',name:'Recepción contra factura',owner:'Encargado',ev:'Foto',tag:'REQ'},
+ {id:'a3',name:'Registro de entradas y salidas',owner:'Dependiente',ev:'Folio',tag:'REQ'},
+ {id:'a4',name:'Temperatura (apertura)',owner:'Dependiente',ev:'Valor',tag:'BP'},
+ {id:'a5',name:'Revisión de caducidades',owner:'Encargado',ev:'Enlace',tag:'BP'},
+ {id:'a6',name:'Inventario físico del día',owner:'Encargado',ev:'Enlace',tag:'REQ'},
+ {id:'a7',name:'Limpieza de cierre',owner:'Dependiente',ev:'Foto',tag:'BP'},
+ {id:'a8',name:'Corte de caja',owner:'Encargado',ev:'Foto',tag:'BP'}
+];
+var LFT=[[1,12],[2,14],[3,16],[4,18],[5,20],[6,22],[11,24],[16,26],[21,28],[26,30]]; // art. 76 LFT segun PROFEDET; VERIFICAR vigente
+var LIMITS={complaintFirstContactHours:48,complaintCloseDays:10,mealMinMinutes:30}; // ejemplos ficticios (BP)
+
+function today(){var d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function p2(n){return (n<10?'0':'')+n;}
+function uid(pfx){return pfx+Math.random().toString(36).slice(2,8);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function pd(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');if(!m)return null;var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));return (d.getUTCFullYear()==+m[1]&&d.getUTCMonth()==+m[2]-1&&d.getUTCDate()==+m[3])?d:null;}
+function dayDiff(a,b){return Math.round((pd(b)-pd(a))/86400000);}
+function tmin(s){var m=/^(\d{1,2}):(\d{2})$/.exec(s||'');if(!m)return null;var h=+m[1],mi=+m[2];if(h>23||mi>59)return null;return h*60+mi;}
+
+// ---------- logica pura (probada) ----------
+var L={
+ vacDays:function(years){if(years<1)return 0;var r=0;LFT.forEach(function(x){if(years>=x[0])r=x[1];});return r;},
+ yearsBetween:function(ing,ref){var a=pd(ing),b=pd(ref);if(!a||!b||b<a)return 0;var y=b.getUTCFullYear()-a.getUTCFullYear();if(b.getUTCMonth()<a.getUTCMonth()||(b.getUTCMonth()==a.getUTCMonth()&&b.getUTCDate()<a.getUTCDate()))y--;return y;},
+ workdays:function(from,to,sat){var a=pd(from),b=pd(to);if(!a||!b||b<a)return 0;var n=0;for(var d=new Date(a);d<=b;d=new Date(d.getTime()+86400000)){var w=d.getUTCDay();if(w!==0&&(w!==6||sat))n++;}return n;},
+ overlap:function(a,b){return !(pd(a.to)<pd(b.from)||pd(b.to)<pd(a.from));},
+ hours:function(r){var i=tmin(r.in),o=tmin(r.out);if(i==null||o==null)return null;var t=o-i;if(t<0)t+=1440;var m=this.meal(r);return Math.round((t-(m||0))/60*100)/100;},
+ meal:function(r){var a=tmin(r.mealStart),b=tmin(r.mealEnd);if(a==null||b==null)return null;var t=b-a;if(t<0)t+=1440;return t;},
+ trainingPct:function(s,emp){var mods=MODULES.filter(function(m){return m.roles.indexOf(emp.role)>-1;});if(!mods.length)return 0;var done=mods.filter(function(m){return (s.training[emp.id]||{})[m.id];}).length;return Math.round(done/mods.length*100);},
+ compliance:function(rows){var n=rows.length,ok=rows.filter(function(r){return r.status==='Hecha'&&String(r.evidence||'').trim()!=='';}).length;return {total:n,ok:ok,pct:n?Math.round(ok/n*100):null};},
+ light:function(p){return p==null?'':(p>=90?'g':p>=70?'y':'r');},
+ complaintAge:function(c,ref){return c.closed?dayDiff(c.date,c.closed):dayDiff(c.date,ref);},
+ complaintOverdue:function(c,ref){return !c.closed&&dayDiff(c.date,ref)>LIMITS.complaintCloseDays;}
+};
+
+// ---------- estado ----------
+function seed(){
+ var e1={id:'e1',name:'Empleado Demo 1',role:'Dependiente',hire:'2024-03-01'};
+ var e2={id:'e2',name:'Empleado Demo 2',role:'Encargado',hire:'2020-06-15'};
+ var e3={id:'e3',name:'Empleado Demo 3',role:'Responsable sanitario',hire:'2026-02-01'};
+ var s={employees:[e1,e2,e3],training:{e1:{m1:'2026-10-01',m2:'2026-10-01'},e2:{m1:'2026-09-20'},e3:{}},
+  evidence:[],attendance:[],leaves:[],complaints:[]};
+ s.evidence.push({id:uid('v'),date:'2026-10-03',shift:'Matutino',act:'a1',status:'Hecha',evidence:'foto_ejemplo_12.jpg',by:'e3',note:''});
+ s.evidence.push({id:uid('v'),date:'2026-10-03',shift:'Matutino',act:'a2',status:'Hecha',evidence:'',by:'e2',note:'Falta foto'});
+ s.attendance.push({id:uid('t'),date:'2026-10-03',emp:'e1',in:'08:00',out:'16:00',mealStart:'12:00',mealEnd:'12:30',note:''});
+ s.leaves.push({id:uid('l'),emp:'e1',type:'Vacaciones',from:'2026-12-22',to:'2026-12-26',status:'Aprobada',note:''});
+ s.complaints.push({id:uid('q'),date:'2026-10-01',origin:'Cliente',kind:'Queja',cat:'Producto',desc:'Empaque dañado (ficticio)',sev:'Alta',owner:'e3',health:true,contact:'2026-10-01',closed:'',action:''});
+ return s;}
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.employees)return o;}}catch(e){}return seed();}
+var S=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function emp(id){return S.employees.filter(function(e){return e.id===id;})[0];}
+function empName(id){var e=emp(id);return e?e.name:'(borrado)';}
+function empOpts(sel){return S.employees.map(function(e){return '<option value="'+e.id+'"'+(e.id===sel?' selected':'')+'>'+esc(e.name)+' ('+esc(e.role)+')</option>';}).join('');}
+function opts(arr,sel){return arr.map(function(a){return '<option'+(a===sel?' selected':'')+'>'+esc(a)+'</option>';}).join('');}
+
+// ---------- vistas ----------
+var TABS=[['cap','Capacitación'],['del','Delegación y evidencia'],['asi','Asistencia y comidas'],['per','Permisos y vacaciones'],['que','Quejas y sugerencias']];
+var cur='cap',root,mounts=[];
+var VIEWS={cap:function(){return vCap();},del:function(){return vDel();},asi:function(){return vAsi();},per:function(){return vPer();},que:function(){return vQue();}};
+function footer(){return '<p class="fso-note"><button class="fso-btn sec" data-act="export">Exportar JSON</button> <button class="fso-btn sec" data-act="reset">Restablecer datos demo</button> <label class="fso-btn sec" style="display:inline-block">Importar JSON<input type="file" data-act="import" accept=".json" hidden></label></p>';}
+function renderOne(m){
+ root=m.el;
+ if(m.tab){m.el.innerHTML='<div class="fso-root">'+VIEWS[m.tab]()+'</div>';return;}
+ var h='<div class="fso-root"><h1>Operación de personal - Farmacia DEMO</h1><div class="fso-banner">Datos ficticios. Etiquetas: <b>REQ</b> la guía COFEPRIS de autoverificación lo pregunta, <b>BP</b> buena práctica, <b>VERIFICAR</b> confirmar con fuente vigente. Laboral: reglas básicas de la LFT, no es asesoría legal.</div><div class="fso-tabs" role="tablist">';
+ TABS.forEach(function(t){h+='<button class="fso-tab" role="tab" data-tab="'+t[0]+'" aria-selected="'+(t[0]===cur)+'">'+t[1]+'</button>';});
+ h+='</div>';
+ TABS.forEach(function(t){h+='<div class="fso-panel" data-panel="'+t[0]+'"'+(cur===t[0]?'':' hidden')+'>'+VIEWS[t[0]]()+'</div>';});
+ m.el.innerHTML=h+footer()+'</div>';
+}
+function render(){mounts.forEach(renderOne);}
+function vCap(){
+ var h='<h2>Manual de capacitación: seguimiento por persona</h2><p class="fso-note">Base: Guía COFEPRIS de autoverificación para farmacias (19-06-2026). Marca la fecha en que cada persona completó el módulo de su puesto.</p>';
+ h+='<form class="fso-form" data-form="emp"><label>Nombre (ficticio)<input name="name" required></label><label>Puesto<select name="role">'+opts(ROLES)+'</select></label><label>Ingreso<input type="date" name="hire" required></label><button class="fso-btn">Agregar persona</button></form><div class="fso-err" data-err="emp"></div>';
+ h+='<table><tr><th>Persona</th><th>Puesto</th><th>Avance</th><th></th></tr>';
+ S.employees.forEach(function(e){var p=L.trainingPct(S,e);h+='<tr><td>'+esc(e.name)+'</td><td>'+esc(e.role)+'</td><td class="fso-'+L.light(p)+'">'+p+'%</td><td><button class="fso-btn del" data-del-emp="'+e.id+'">Quitar</button></td></tr>';});
+ h+='</table>';
+ h+='<table><tr><th>Módulo</th><th>Etiqueta</th>'+S.employees.map(function(e){return '<th>'+esc(e.name)+'</th>';}).join('')+'</tr>';
+ MODULES.forEach(function(m){h+='<tr><td>'+esc(m.name)+'</td><td><span class="fso-tag">'+m.tag+'</span></td>';
+  S.employees.forEach(function(e){if(m.roles.indexOf(e.role)<0){h+='<td class="fso-note">n/a</td>';return;}var d=(S.training[e.id]||{})[m.id]||'';h+='<td><input type="date" data-train="'+e.id+'|'+m.id+'" value="'+esc(d)+'"></td>';});h+='</tr>';});
+ return h+'</table>';
+}
+function vDel(){
+ var h='<h2>Delegación de funciones, checklist y bitácora de evidencia</h2><p class="fso-note">Sin evidencia la actividad cuenta como no cumplida.</p>';
+ h+='<form class="fso-form" data-form="ev"><label>Fecha<input type="date" name="date" value="'+today()+'" required></label><label>Turno<select name="shift">'+opts(['Matutino','Vespertino','Nocturno'])+'</select></label><label>Actividad<select name="act">'+ACTS.map(function(a){return '<option value="'+a.id+'">'+esc(a.name)+' ['+a.tag+'] - '+esc(a.owner)+'</option>';}).join('')+'</select></label><label>Estado<select name="status">'+opts(['Hecha','Parcial','No hecha'])+'</select></label><label>Evidencia (foto, enlace, valor o folio)<input name="evidence"></label><label>Responsable<select name="by">'+empOpts()+'</select></label><label>Nota<input name="note"></label><button class="fso-btn">Registrar</button></form><div class="fso-err" data-err="ev"></div>';
+ var c=L.compliance(S.evidence);
+ h+='<div class="fso-kpis"><div class="fso-kpi">Registros<b>'+c.total+'</b></div><div class="fso-kpi">Cumplen con evidencia<b>'+c.ok+'</b></div><div class="fso-kpi fso-'+L.light(c.pct)+'">Cumplimiento<b>'+(c.pct==null?'-':c.pct+'%')+'</b></div></div>';
+ var by={};S.evidence.forEach(function(r){var k=r.date+' '+r.shift;(by[k]=by[k]||[]).push(r);});
+ h+='<h2>Reporte por turno</h2><table><tr><th>Turno</th><th>Actividades</th><th>Con evidencia</th><th>%</th></tr>';
+ Object.keys(by).sort().forEach(function(k){var x=L.compliance(by[k]);h+='<tr><td>'+esc(k)+'</td><td>'+x.total+'</td><td>'+x.ok+'</td><td class="fso-'+L.light(x.pct)+'">'+x.pct+'%</td></tr>';});
+ h+='</table><h2>Bitácora</h2><table><tr><th>Fecha</th><th>Turno</th><th>Actividad</th><th>Estado</th><th>Evidencia</th><th>Responsable</th><th>Cumple</th><th></th></tr>';
+ S.evidence.slice().sort(function(a,b){return a.date<b.date?1:-1;}).forEach(function(r){var a=ACTS.filter(function(x){return x.id===r.act;})[0]||{name:r.act};var ok=r.status==='Hecha'&&String(r.evidence||'').trim()!=='';
+  h+='<tr><td>'+esc(r.date)+'</td><td>'+esc(r.shift)+'</td><td>'+esc(a.name)+'</td><td>'+esc(r.status)+'</td><td>'+esc(r.evidence)+'</td><td>'+esc(empName(r.by))+'</td><td class="fso-'+(ok?'g':'r')+'">'+(ok?'Sí':'No')+'</td><td><button class="fso-btn del" data-del="evidence|'+r.id+'">x</button></td></tr>';});
+ return h+'</table>';
+}
+function vAsi(){
+ var h='<h2>Entradas, salidas y comidas</h2><form class="fso-form" data-form="asi"><label>Fecha<input type="date" name="date" value="'+today()+'" required></label><label>Persona<select name="emp">'+empOpts()+'</select></label><label>Entrada<input type="time" name="in" required></label><label>Salida<input type="time" name="out" required></label><label>Inicio comida<input type="time" name="mealStart"></label><label>Fin comida<input type="time" name="mealEnd"></label><label>Nota<input name="note"></label><button class="fso-btn">Registrar</button></form><div class="fso-err" data-err="asi"></div>';
+ h+='<p class="fso-note">Comida mínima de ejemplo: '+LIMITS.mealMinMinutes+' min (BP). LFT arts. 63 y 64 sobre descanso y comida: VERIFICAR texto vigente y contrato.</p><table><tr><th>Fecha</th><th>Persona</th><th>Entrada</th><th>Salida</th><th>Comida (min)</th><th>Horas netas</th><th>Alerta</th><th></th></tr>';
+ S.attendance.slice().sort(function(a,b){return a.date<b.date?1:-1;}).forEach(function(r){var m=L.meal(r),hr=L.hours(r),al=[];if(m==null)al.push('Sin comida registrada');else if(m<LIMITS.mealMinMinutes)al.push('Comida corta');if(hr!=null&&hr>8)al.push('Más de 8 h (VERIFICAR jornada)');
+  h+='<tr><td>'+esc(r.date)+'</td><td>'+esc(empName(r.emp))+'</td><td>'+esc(r.in)+'</td><td>'+esc(r.out)+'</td><td>'+(m==null?'':m)+'</td><td>'+(hr==null?'':hr)+'</td><td class="'+(al.length?'fso-y':'')+'">'+esc(al.join(', '))+'</td><td><button class="fso-btn del" data-del="attendance|'+r.id+'">x</button></td></tr>';});
+ return h+'</table>';
+}
+function leaveDays(l,e){return L.workdays(l.from,l.to,false);}
+function vPer(){
+ var ref=today();
+ var h='<h2>Permisos y vacaciones</h2><form class="fso-form" data-form="per"><label>Persona<select name="emp">'+empOpts()+'</select></label><label>Tipo<select name="type">'+opts(['Vacaciones','Permiso con goce','Permiso sin goce','Incapacidad','Día económico'])+'</select></label><label>Desde<input type="date" name="from" required></label><label>Hasta<input type="date" name="to" required></label><label>Estado<select name="status">'+opts(['Solicitada','Aprobada','Rechazada'])+'</select></label><label>Nota<input name="note"></label><button class="fso-btn">Registrar</button></form><div class="fso-err" data-err="per"></div>';
+ h+='<p class="fso-note">Vacaciones según LFT art. 76 (PROFEDET): año 1: 12 días, +2 por año hasta 20, luego +2 cada cinco años; prima vacacional no menor a 25%. Cuenta lunes a viernes. VERIFICAR contra la LFT vigente.</p>';
+ h+='<table><tr><th>Persona</th><th>Antigüedad (años)</th><th>Días LFT</th><th>Aprobados este año</th><th>Saldo</th></tr>';
+ S.employees.forEach(function(e){var y=L.yearsBetween(e.hire,ref),d=L.vacDays(y),used=0;S.leaves.forEach(function(l){if(l.emp===e.id&&l.type==='Vacaciones'&&l.status==='Aprobada'&&l.from.slice(0,4)===ref.slice(0,4))used+=leaveDays(l,e);});
+  h+='<tr><td>'+esc(e.name)+'</td><td>'+y+'</td><td>'+(y<1?'Sin derecho aún (VERIFICAR proporcional)':d)+'</td><td>'+used+'</td><td>'+(y<1?'':(d-used))+'</td></tr>';});
+ h+='</table><table><tr><th>Persona</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Días háb.</th><th>Estado</th><th>Aviso</th><th></th></tr>';
+ S.leaves.forEach(function(l){var cf=S.leaves.filter(function(o){return o.id!==l.id&&o.status!=='Rechazada'&&l.status!=='Rechazada'&&emp(o.emp)&&emp(l.emp)&&emp(o.emp).role===emp(l.emp).role&&o.emp!==l.emp&&L.overlap(l,o);});
+  h+='<tr><td>'+esc(empName(l.emp))+'</td><td>'+esc(l.type)+'</td><td>'+esc(l.from)+'</td><td>'+esc(l.to)+'</td><td>'+leaveDays(l)+'</td><td>'+esc(l.status)+'</td><td class="'+(cf.length?'fso-y':'')+'">'+(cf.length?'Traslape con mismo puesto: definir cobertura':'')+'</td><td><button class="fso-btn del" data-del="leaves|'+l.id+'">x</button></td></tr>';});
+ return h+'</table>';
+}
+function vQue(){
+ var ref=today();
+ var h='<h2>Quejas y sugerencias (empleados y clientes)</h2><form class="fso-form" data-form="que"><label>Fecha<input type="date" name="date" value="'+ref+'" required></label><label>Origen<select name="origin">'+opts(['Cliente','Empleado'])+'</select></label><label>Tipo<select name="kind">'+opts(['Queja','Sugerencia'])+'</select></label><label>Categoría<select name="cat">'+opts(['Servicio','Producto','Procesos','Instalaciones','Otro'])+'</select></label><label>Gravedad<select name="sev">'+opts(['Baja','Media','Alta'])+'</select></label><label>Descripción<input name="desc" required></label><label>Responsable<select name="owner">'+empOpts()+'</select></label><label><span>¿Riesgo sanitario?</span><input type="checkbox" name="health"></label><button class="fso-btn">Registrar</button></form><div class="fso-err" data-err="que"></div>';
+ var open=S.complaints.filter(function(c){return !c.closed;}),od=S.complaints.filter(function(c){return L.complaintOverdue(c,ref);}),hs=open.filter(function(c){return c.health;});
+ h+='<div class="fso-kpis"><div class="fso-kpi">Abiertas<b>'+open.length+'</b></div><div class="fso-kpi fso-'+(od.length?'r':'g')+'">Vencidas (más de '+LIMITS.complaintCloseDays+' días)<b>'+od.length+'</b></div><div class="fso-kpi fso-'+(hs.length?'r':'g')+'">Riesgo sanitario abierto<b>'+hs.length+'</b></div></div>';
+ h+='<table><tr><th>Fecha</th><th>Origen</th><th>Tipo</th><th>Categoría</th><th>Descripción</th><th>Gravedad</th><th>Responsable</th><th>Primer contacto</th><th>Cierre</th><th>Días</th><th>Acción</th></tr>';
+ S.complaints.slice().sort(function(a,b){return a.date<b.date?1:-1;}).forEach(function(c){var ov=L.complaintOverdue(c,ref);
+  h+='<tr class="'+(ov?'fso-r':'')+'"><td>'+esc(c.date)+'</td><td>'+esc(c.origin)+'</td><td>'+esc(c.kind)+'</td><td>'+esc(c.cat)+'</td><td>'+esc(c.desc)+(c.health?' <b>[RIESGO SANITARIO: escalar]</b>':'')+'</td><td>'+esc(c.sev)+'</td><td>'+esc(empName(c.owner))+'</td><td><input type="date" data-q="'+c.id+'|contact" value="'+esc(c.contact)+'"></td><td><input type="date" data-q="'+c.id+'|closed" value="'+esc(c.closed)+'"></td><td>'+L.complaintAge(c,ref)+'</td><td><input data-q="'+c.id+'|action" value="'+esc(c.action)+'"></td></tr>';});
+ return h+'</table><p class="fso-note">Plazos de ejemplo (BP): primer contacto en '+LIMITS.complaintFirstContactHours+' h, cierre en '+LIMITS.complaintCloseDays+' días hábiles.</p>';
+}
+
+// ---------- eventos ----------
+function err(k,m){var e=(lastForm?lastForm.parentNode:root).querySelector('[data-err="'+k+'"]');if(e)e.textContent=m||'';}
+var lastForm=null;
+function onSubmit(ev){var f=ev.target;if(!f.dataset||!f.dataset.form)return;ev.preventDefault();lastForm=f;var k=f.dataset.form,v={};Array.prototype.forEach.call(f.elements,function(x){if(x.name)v[x.name]=x.type==='checkbox'?x.checked:x.value.trim();});
+ if(k==='emp'){if(!v.name)return err(k,'Falta el nombre.');if(!pd(v.hire))return err(k,'Fecha de ingreso inválida.');S.employees.push({id:uid('e'),name:v.name,role:v.role,hire:v.hire});S.training[S.employees[S.employees.length-1].id]={};}
+ if(k==='ev'){if(!pd(v.date))return err(k,'Fecha inválida.');if(v.status==='Hecha'&&!v.evidence)return err(k,'Marcar Hecha exige evidencia; si no hay, registra Parcial o No hecha.');S.evidence.push({id:uid('v'),date:v.date,shift:v.shift,act:v.act,status:v.status,evidence:v.evidence,by:v.by,note:v.note});}
+ if(k==='asi'){if(!pd(v.date))return err(k,'Fecha inválida.');if(tmin(v.in)==null||tmin(v.out)==null)return err(k,'Entrada y salida requeridas.');if((v.mealStart&&!v.mealEnd)||(!v.mealStart&&v.mealEnd))return err(k,'Captura inicio y fin de comida.');if(S.attendance.some(function(a){return a.date===v.date&&a.emp===v.emp;}))return err(k,'Ya hay registro de esa persona ese día.');S.attendance.push({id:uid('t'),date:v.date,emp:v.emp,in:v.in,out:v.out,mealStart:v.mealStart,mealEnd:v.mealEnd,note:v.note});}
+ if(k==='per'){if(!pd(v.from)||!pd(v.to))return err(k,'Fechas inválidas.');if(pd(v.to)<pd(v.from))return err(k,'La fecha final es anterior a la inicial.');if(S.leaves.some(function(l){return l.emp===v.emp&&l.status!=='Rechazada'&&v.status!=='Rechazada'&&L.overlap(l,{from:v.from,to:v.to});}))return err(k,'Esa persona ya tiene una solicitud que se traslapa.');S.leaves.push({id:uid('l'),emp:v.emp,type:v.type,from:v.from,to:v.to,status:v.status,note:v.note});}
+ if(k==='que'){if(!pd(v.date)||!v.desc)return err(k,'Fecha y descripción requeridas.');S.complaints.push({id:uid('q'),date:v.date,origin:v.origin,kind:v.kind,cat:v.cat,desc:v.desc,sev:v.sev,owner:v.owner,health:!!v.health,contact:'',closed:'',action:''});}
+ save();render();}
+function onClick(ev){var t=ev.target;
+ if(t.dataset.tab){cur=t.dataset.tab;render();return;}
+ if(t.dataset.del){var p=t.dataset.del.split('|');S[p[0]]=S[p[0]].filter(function(x){return x.id!==p[1];});save();render();return;}
+ if(t.dataset.delEmp){var id=t.dataset.delEmp;S.employees=S.employees.filter(function(e){return e.id!==id;});delete S.training[id];save();render();return;}
+ if(t.dataset.act==='reset'){S=seed();save();render();}
+ if(t.dataset.act==='export'){var b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='farmacia_personal_demo.json';a.click();}}
+function onChange(ev){var t=ev.target;
+ if(t.dataset.train){var p=t.dataset.train.split('|');(S.training[p[0]]=S.training[p[0]]||{})[p[1]]=t.value;save();render();}
+ if(t.dataset.q){var q=t.dataset.q.split('|'),c=S.complaints.filter(function(x){return x.id===q[0];})[0];if(c){if(q[1]==='closed'&&t.value&&pd(t.value)<pd(c.date)){t.value=c.closed;return;}c[q[1]]=t.value;save();render();}}
+ if(t.dataset.act==='import'&&t.files[0]){var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!o.employees||!o.evidence)throw 0;S=o;save();render();}catch(e){alert('Archivo inválido');}};r.readAsText(t.files[0]);}}
+function attach(el){el.addEventListener('submit',onSubmit);el.addEventListener('click',onClick);el.addEventListener('change',onChange);}
+function mount(el){root=el;mounts.push({el:el});attach(el);render();}
+function mountPanel(el,tab){if(!VIEWS[tab])throw new Error('fso: pestaña desconocida '+tab);mounts.push({el:el,tab:tab});attach(el);render();}
+window.FarmaciaStaffOps={mount:mount,mountPanel:mountPanel,logic:L,MODULES:MODULES,ACTS:ACTS,getState:function(){return S;},setState:function(s){S=s;save();render();},KEY:KEY,_tab:function(t){cur=t;render();},render:render};
+mount(document.getElementById('fso-mount'));
+})();
+</script></body></html>
